@@ -17,8 +17,8 @@ services:
   
   node-exporter:
     image: prom/node-exporter:latest
-    container_name: raspberry-exporter
-    hostname: raspberry-exporter
+    container_name: node-exporter
+    hostname: node-exporter
     restart: unless-stopped
     volumes:
       - /proc:/host/proc:ro
@@ -41,7 +41,7 @@ services:
     container_name: prometheus
     hostname: prometheus
     extra_hosts:
-      - "raspberry.local:${DATASOURCE1}"
+      - "blueberry.local:${DATASOURCE1}"
       - "blackberry.local:${DATASOURCE2}"
     restart: unless-stopped
     volumes:
@@ -71,12 +71,12 @@ services:
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_AUTH_ANONYMOUS_ENABLED=false
       - GF_AUTH_BASIC_ENABLED=true
-      - GF_SERVER_ROOT_URL=http://localhost:3003
+      - GF_SERVER_ROOT_URL=http://localhost:${GRAFANA_PORT}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning
     ports:
-      - "3003:3000"
+      - "${GRAFANA_PORT}:3000"
     networks:
       - monitoring
 
