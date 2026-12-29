@@ -11,7 +11,7 @@ This project monitors multiple Linux hosts in the same local network, with a Gra
 The main monitoring stack (`docker-compose.yml`) includes:
 
 - **Prometheus** for metric scraping
-- **node-exporter** for local host metrics (`blueberry`)
+- **node-exporter** for local host metrics (`node1`)
 - **Grafana** for visualization
 - **Portainer CE** for container and multi-host management
 
@@ -20,7 +20,7 @@ The remote agent stack (`docker-compose.agent.yml`) includes:
 - **Portainer Agent** (`portainer/agent`) on port `9001` for remote container control from the main Portainer instance
 - **node-exporter** (`prom/node-exporter`) on port `9100` for Prometheus host metrics
 
-The default setup is prepared to monitor at least two Raspberry hosts: `blueberry` (main monitoring host) and `blackberry` (remote host).
+The default setup is prepared to monitor at least two Raspberry hosts: `node1` (main monitoring host) and `node2` (remote host).
 
 ## Requirements
 
@@ -35,7 +35,7 @@ The default setup is prepared to monitor at least two Raspberry hosts: `blueberr
 - `docker-compose.yml` — main monitoring stack (`portainer`, `node-exporter`, `prometheus`, `grafana`)
 - `docker-compose.agent.yml` — remote node agent stack (`portainer-agent`, `node-exporter`)
 - `.env.example` — template for local environment variables
-- `prometheus.yml` — default Prometheus config scraping `prometheus:9090`, `node-exporter:9100` (`blueberry`), and `blackberry:9100` (`blackberry`)
+- `prometheus.yml` — default Prometheus config scraping `prometheus:9090`, `node-exporter:9100` (`node1`), and `node2.local:9100` (`node2`)
 - `grafana/provisioning/datasources/datasource.yml` — Grafana Prometheus datasource config
 - `grafana/provisioning/dashboards/dashboard.yml` — dashboard auto-provisioning
 - `grafana/provisioning/dashboards/raspberry-system-overview.json` — pre-built system overview dashboard
@@ -56,11 +56,11 @@ It includes:
 - Disk usage
 - Load average
 - Uptime
-- Host selector (`instance`) for `blueberry` and `blackberry`
+- Host selector (`instance`) for `node1` and `node2`
 
 ## Quick start (Main monitoring host)
 
-1. Clone the repository on the main monitoring host (`blueberry`):
+1. Clone the repository on the main monitoring host (`node1`):
 
    ```shell
    git clone <your-repo-url>
@@ -79,15 +79,21 @@ It includes:
    ```dotenv
    GRAFANA_USERNAME=admin
    GRAFANA_PASSWORD=change-me
-   GRAFANA_PORT=3003
+   GRAFANA_PORT=3000
    PORTAINER_VERSION=latest
    DATASOURCE1=192.168.1.75
    DATASOURCE2=192.168.1.80
+   # Optional: override default extra_hosts names (node1.local / node2.local)
+   # DATASOURCE1_HOST=node1.local
+   # DATASOURCE2_HOST=node2.local
+   # Optional: point Prometheus to a local config file (ignored by git)
+   # PROMETHEUS_CONFIG=./prometheus.local.yml
    ```
 
-   - `GRAFANA_PORT` sets both the published host port and `GF_SERVER_ROOT_URL`.
+   - `GRAFANA_PORT` sets both the published host port and `GF_SERVER_ROOT_URL` (defaults to `3000`).
    - `PORTAINER_VERSION` is optional and defaults to `latest`.
-   - `DATASOURCE1` and `DATASOURCE2` are mapped in Prometheus `extra_hosts` as `blueberry.local` and `blackberry.local`.
+   - `DATASOURCE1` and `DATASOURCE2` are mapped in Prometheus `extra_hosts` as `${DATASOURCE1_HOST:-node1.local}` and `${DATASOURCE2_HOST:-node2.local}`.
+   - `PROMETHEUS_CONFIG` is optional and defaults to `./prometheus.yml`.
 
 3. Review `prometheus.yml` (or use `prometheus.local.yml` with a local `docker-compose.override.yml` if you want custom targets outside git):
 
@@ -101,20 +107,20 @@ It includes:
        static_configs:
          - targets: ['prometheus:9090']
 
-     - job_name: 'blueberry'
+     - job_name: 'node1'
        static_configs:
          - targets: ['node-exporter:9100']
            labels:
-             instance: blueberry
+             instance: node1
 
-     - job_name: 'blackberry'
+     - job_name: 'node2'
        static_configs:
-         - targets: ['blackberry:9100']
+         - targets: ['node2.local:9100']
            labels:
-             instance: blackberry
+             instance: node2
    ```
 
-   > Note: If your network does not resolve `blackberry` via local DNS, update the target in `prometheus.yml` (or `prometheus.local.yml`) to `blackberry.local:9100` so it uses `DATASOURCE2` from `extra_hosts`.
+   > Note: To keep your Raspberry hostnames and targets untouched across git pulls, copy your config to `prometheus.local.yml` (ignored by `.gitignore`) and set `PROMETHEUS_CONFIG=./prometheus.local.yml` plus `DATASOURCE1_HOST` / `DATASOURCE2_HOST` in `.env`.
 
 4. Start the monitoring stack:
 
@@ -133,14 +139,14 @@ It includes:
 After startup:
 
 - Prometheus: `http://<monitoring-host>:9090`
-- Grafana: `http://<monitoring-host>:<GRAFANA_PORT>` (e.g. `3003`)
+- Grafana: `http://<monitoring-host>:<GRAFANA_PORT>` (e.g. `3000`)
 - Portainer: `http://<monitoring-host>:9000`
 
 Grafana credentials are configured in `.env` (`GRAFANA_USERNAME` and `GRAFANA_PASSWORD`, both defaulting to `admin` if unset).
 
 ## Configure monitored remote hosts (Agents)
 
-Each remote host (such as `blackberry`) can run both **Portainer Agent** and **node-exporter** using `docker-compose.agent.yml` so the main cluster can both scrape its metrics and manage its Docker containers.
+Each remote host (such as `node2`) can run both **Portainer Agent** and **node-exporter** using `docker-compose.agent.yml` so the main cluster can both scrape its metrics and manage its Docker containers.
 
 1. On the remote host, clone the repository (or copy `docker-compose.agent.yml`):
 
@@ -171,7 +177,7 @@ Each remote host (such as `blackberry`) can run both **Portainer Agent** and **n
    1. Open Portainer at `http://<monitoring-host>:9000`
    2. Go to **Environments** → **Add environment**
    3. Select **Docker Standalone** → **Agent**
-   4. Enter a **Name** (e.g. `blackberry`) and **Environment address**: `<agent-host-ip>:9001`
+   4. Enter a **Name** (e.g. `node2`) and **Environment address**: `<agent-host-ip>:9001`
    5. Click **Connect**
 
 ## Grafana dashboard usage
@@ -183,8 +189,8 @@ Once the stack is running:
 3. Open the dashboard `Raspberry Pi System Overview`
 4. Use the `instance` selector to view:
    - `All`
-   - `blueberry`
-   - `blackberry`
+   - `node1`
+   - `node2`
 
 The dashboard is designed to work with both hosts at the same time, comparing health and usage in real time.
 
@@ -216,7 +222,7 @@ docker compose -f docker-compose.agent.yml down
 - Confirm the monitored hosts are reachable from the monitoring host.
 - Verify that `node-exporter` is listening on port `9100` on each host.
 - Check targets in Prometheus at `http://<monitoring-host>:9090/targets`.
-- Confirm `blackberry` resolves in your LAN DNS, or switch the target to `blackberry.local:9100` to use `DATASOURCE2` from `extra_hosts`.
+- Confirm `node2.local` (or your `DATASOURCE2_HOST`) is configured in `.env` so Prometheus resolves `DATASOURCE2` via `extra_hosts`.
 
 ### Portainer Agent cannot connect
 

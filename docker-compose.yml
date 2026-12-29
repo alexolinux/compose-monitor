@@ -41,11 +41,11 @@ services:
     container_name: prometheus
     hostname: prometheus
     extra_hosts:
-      - "blueberry.local:${DATASOURCE1}"
-      - "blackberry.local:${DATASOURCE2}"
+      - "${DATASOURCE1_HOST:-node1.local}:${DATASOURCE1}"
+      - "${DATASOURCE2_HOST:-node2.local}:${DATASOURCE2}"
     restart: unless-stopped
     volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - ${PROMETHEUS_CONFIG:-./prometheus.yml}:/etc/prometheus/prometheus.yml
       - prometheus_data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -71,12 +71,12 @@ services:
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_AUTH_ANONYMOUS_ENABLED=false
       - GF_AUTH_BASIC_ENABLED=true
-      - GF_SERVER_ROOT_URL=http://localhost:${GRAFANA_PORT}
+      - GF_SERVER_ROOT_URL=http://localhost:${GRAFANA_PORT:-3000}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning
     ports:
-      - "${GRAFANA_PORT}:3000"
+      - "${GRAFANA_PORT:-3000}:3000"
     networks:
       - monitoring
 

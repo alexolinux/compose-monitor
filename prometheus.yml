@@ -7,17 +7,17 @@ scrape_configs:
     static_configs:
       - targets: ['prometheus:9090']
 
-  - job_name: 'blueberry'
+  - job_name: 'node1'
     static_configs:
       - targets: ['node-exporter:9100']
         labels:
-          instance: blueberry
+          instance: node1
 
-  - job_name: 'blackberry'
+  - job_name: 'node2'
     static_configs:
-      - targets: ['blackberry:9100']
+      - targets: ['node2.local:9100']
         labels:
-          instance: blackberry
+          instance: node2
 
 #remote_write:
 #  - url: '<Your Prometheus remote_write endpoint>'
