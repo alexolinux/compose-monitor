@@ -7,9 +7,9 @@ scrape_configs:
     static_configs:
       - targets: ['prometheus:9090']
 
-  - job_name: 'raspberry'
+  - job_name: 'blueberry'
     static_configs:
-      - targets: ['raspberry.local:9100']
+      - targets: ['blueberry.local:9100']
 
   - job_name: 'blackberry'
     static_configs:
